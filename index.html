@@ -2941,6 +2941,12 @@ function smSync(){
   map.forEach(function(p){ var a=document.getElementById(p[0]), b=document.getElementById(p[1]); if(a&&b) b.value=a.value; });
   renderSendPreview();
 }
+/* Remet toutes les durées affichées (modal d'envoi + ancien panneau) cochées par défaut */
+function smResetDurs(){
+  document.querySelectorAll('#sendov .sm-durs input[type=checkbox], #tierChecks input[type=checkbox]').forEach(function(b){ b.checked=true; });
+  [].slice.call(document.querySelectorAll('#sendov .sm-eng input[type=radio]')).forEach(function(r){ r.disabled=false; var t=r.closest('.sm-engtile'); if(t) t.classList.remove('sm-dis'); });
+  if(document.getElementById('sendov') && document.getElementById('sendov').classList.contains('on') && typeof smSyncDurs==='function') smSyncDurs();
+}
 /* Durées affichées dans le mail/PDF : au moins une cochée ; désactive le « mis en avant » des durées masquées */
 function smSyncDurs(){
   var scope=document.querySelector('#sendov .sm-durs'); if(!scope) return;
@@ -3816,6 +3822,7 @@ function resetProposition(){
   OPTIONS=[]; OPT_COUNTER=0; PROP_ACTIVE=0; PROP_RECO=0;
   if(typeof ensureOptions==='function') ensureOptions();
   if(typeof setTwQ==='function') setTwQ(0);
+  if(typeof smResetDurs==='function') smResetDurs();
   if(typeof renderPropPanel==='function') renderPropPanel();
   if(typeof render==='function') render();
   if(typeof updateSelBar==='function') updateSelBar();
@@ -3849,6 +3856,8 @@ function resetSession() {
   clearSel();
   /* Reset all filters to default */
   doReset();
+  /* Durées affichées : toutes recochées */
+  if (typeof smResetDurs==='function') smResetDurs();
   /* Clear "new badge" seen cache */
   Object.keys(localStorage).forEach(function(k){
     if (k.startsWith('tb_seen_')) localStorage.removeItem(k);
