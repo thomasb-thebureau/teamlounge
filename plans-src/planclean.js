@@ -40,7 +40,7 @@
   }
 
   /* zoom « aile » : pièces voisines de la sélection, cadrage aligné sur leurs murs */
-  function zoomVB(P, sp, ar) {
+  function zoomVB(P, sp, ar, fit) {
     var b = P.box, BW = b[2] - b[0], BH = b[3] - b[1], e = ext(sp), pad = Math.max(BW, BH) * .17, tol = Math.max(BW, BH) * .04;
     var W = [e[0] - pad, e[1] - pad, e[2] + pad, e[3] + pad], u = e.slice();
     P.rooms.concat((P.zones || []).filter(function (z) { return z.kind !== 'terr' && z.kind !== 'circ'; })).forEach(function (r) { var p = rect(r), q = ext(p);
@@ -52,6 +52,7 @@
     var cx = (u[0] + u[2]) / 2, cy = (u[1] + u[3]) / 2;
     var x = Math.max(b[0] - m, Math.min(cx - w / 2, b[2] + m - w)), y = Math.max(b[1] - m, Math.min(cy - h / 2, b[3] + m - h));
     if (w > BW + 2 * m) x = cx - w / 2; if (h > BH + 2 * m) y = cy - h / 2;
+    if (fit) { if (h > BH + 2 * m) { h = BH + 2 * m; y = b[1] - m; } if (w > BW + 2 * m) { w = BW + 2 * m; x = b[0] - m; } }
     return [x, y, w, h];
   }
   G.planZoomRect = function (P0, sel, rot, ar) { var P = rot ? rotate(P0) : P0, sp = [].concat.apply([], P.rooms.filter(function (r) { return sel.indexOf(r.ref) >= 0; }).map(rect)); return zoomVB(P, sp, ar || 1.3); };
@@ -72,6 +73,34 @@
   }
 
   var UID = 0;
+  /* portes : sur le mur du bureau qui donne sur une circulation (couloir, palier), arc en pointillés + battant */
+  function doors(P, k) {
+    var g = '', dw = 13 * k, rooms = P.rooms.map(rect), Z = P.zones || [];
+    var free = function (x, y) {
+      if (!inside(x, y, P.outline)) return false;
+      if (rooms.some(function (p) { return inside(x, y, p); })) return false;
+      if ((P.courts || []).some(function (c) { return inside(x, y, rect(c)); })) return false;
+      return !Z.some(function (z) { return z.kind !== 'circ' && z.kind !== 'acc' && inside(x, y, rect(z)); });
+    };
+    P.rooms.forEach(function (r) {
+      if (r.noLabel) return;
+      var p = rect(r), best = null;
+      for (var i = 0; i < p.length; i++) {
+        var a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < dw * 2.2) continue;
+        var ux = dx / L, uy = dy / L, nx = -uy, ny = ux, mx = a[0] + dx / 2, my = a[1] + dy / 2;
+        if (inside(mx + nx * 3 * k, my + ny * 3 * k, p)) { nx = -nx; ny = -ny; }
+        var ok = [0.15, 0.3, 0.5].filter(function (t) { return free(a[0] + dx * t + nx * 8 * k, a[1] + dy * t + ny * 8 * k); }).length;
+        if (ok >= 2 && (!best || L > best.L)) best = { a: a, ux: ux, uy: uy, nx: nx, ny: ny, L: L };
+      }
+      if (!best) return;
+      var B = best, t0 = Math.min(B.L * .12, 10 * k), hx = B.a[0] + B.ux * t0, hy = B.a[1] + B.uy * t0, pts = [];
+      for (var q = 0; q <= 12; q++) { var th = q / 12 * Math.PI / 2, cx = Math.cos(th), sx = Math.sin(th); pts.push((hx + dw * (cx * B.ux - sx * B.nx)).toFixed(1) + ' ' + (hy + dw * (cx * B.uy - sx * B.ny)).toFixed(1)); }
+      g += '<line x1="' + hx + '" y1="' + hy + '" x2="' + (hx + B.ux * dw) + '" y2="' + (hy + B.uy * dw) + '" stroke="#FFFFFF" stroke-width="' + 3.4 * k + '"/>'
+        + '<path d="M' + pts.join('L') + '" fill="none" stroke="#7A7466" stroke-width="' + .8 * k + '" stroke-dasharray="' + 2 * k + ' ' + 1.6 * k + '"/>'
+        + '<line x1="' + hx + '" y1="' + hy + '" x2="' + (hx - B.nx * dw) + '" y2="' + (hy - B.ny * dw) + '" stroke="#4A463E" stroke-width="' + 1.1 * k + '"/>';
+    });
+    return g;
+  }
   function planClean(P0, o) {
     o = o || {}; var U = 'p' + (++UID) + '_';
     var P = o.rot ? rotate(P0) : P0, sel = o.sel || [], st = o.status || function () { return 'occupied'; }, inf = o.info || function () { return null; };
@@ -79,7 +108,7 @@
     /* cadrage : autour de la sélection, élargi ; étage entier si la sélection couvre déjà l'essentiel */
     var sp = [].concat.apply([], P.rooms.filter(function (r) { return sel.indexOf(r.ref) >= 0; }).map(rect));
     var vb = [b[0], b[1], BW, BH];
-    if (sp.length && o.zoom) vb = zoomVB(P, sp, o.aspect || 1.3);
+    if (sp.length && o.zoom) vb = zoomVB(P, sp, o.aspect || 1.3, o.fit);
     else if (sp.length && o.crop !== false) {
       var e = ext(sp), cx = (e[0] + e[2]) / 2, cy = (e[1] + e[3]) / 2;
       var w = Math.max((e[2] - e[0]) * 2.6, BW * 0.42), h = Math.max((e[3] - e[1]) * 2.4, BH * 0.5);
@@ -132,28 +161,42 @@
             : '<text x="' + cx + '" y="' + ty2 + '" text-anchor="middle" font-size="' + fit + '" font-weight="700" letter-spacing="' + .8 * k + '" fill="' + tc + '">' + esc(lbl) + '</text>';
         }
       });
+      var TX = '';
       P.rooms.forEach(function (r) {
         var p = rect(r), isSel = sel.indexOf(r.ref) >= 0, sv = st(r.ref), free = sv === 'immediate', I = inf(r.ref) || {};
         var fill = isSel ? '#F6EDD3' : (free ? '#E3EEE7' : 'url(#' + U + 'hO)'), stroke = isSel ? GOLD : (free ? '#A9C2B3' : '#D6D0C3');
         g += '<path d="' + path(p) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (isSel ? 3.2 : 1.1) * k + '" stroke-linejoin="round"/>';
         if (!full || !r.ref || r.noLabel) { if (!full && isSel) g += '<path d="' + path(p) + '" fill="' + GOLD + '" opacity=".85"/>'; return; }
         var e = ext(p), w = e[2] - e[0], h = e[3] - e[1], c = r.lp || cen(p), t = r.label || r.ref;
-        var fs = Math.min(isSel ? 13 : 11, w * .85 / (t.length * .62) / k) * k, sub = I.cap ? (String(Math.round(I.m2 || 0)).replace('.', ',') + ' m² · ' + I.cap + ' postes' + (isSel || free ? '' : ' · occupé')) : '';
-        var fs2 = Math.min(6.4 * k, w * .9 / (sub.length * .55)), top = fs + (sub ? fs2 + 6 * k : 4 * k) + 6 * k;
+        var sub = I.cap ? (String(Math.round(I.m2 || 0)) + ' m² · ' + I.cap + ' postes' + (isSel || free ? '' : ' · occupé')) : '';
+        /* largeur utile réelle de la pièce à une hauteur donnée (pièces en biais) */
+        var span = function (y) { var xs = []; for (var i = 0, j = p.length - 1; i < p.length; j = i++) { var a = p[j], q = p[i]; if ((a[1] > y) !== (q[1] > y)) xs.push(a[0] + (y - a[1]) * (q[0] - a[0]) / (q[1] - a[1])); } xs.sort(function (m, n) { return m - n; }); return xs.length >= 2 ? [xs[0], xs[xs.length - 1]] : null; };
+        var both = function (y0, y1) { var s0 = span(y0), s1 = span(y1); return s0 && s1 ? [Math.max(s0[0], s1[0]), Math.min(s0[1], s1[1])] : null; };
+        var pad = 5 * k, fs = Math.min(isSel ? 13 : 11, w * .85 / (t.length * .62) / k) * k, fs2 = Math.min(6.4 * k, w * .9 / Math.max(1, sub.length * .55));
+        var lh = fs + (sub ? fs2 + 4 * k : 0), ly = null, sp = null;
+        for (var y = e[1] + pad + fs * .85; y < e[3] - 4 * k; y += 2 * k) {
+          var sp2 = both(y - fs * .85, y + (sub ? fs2 + 4 * k : 2 * k)); if (!sp2) continue;
+          var need = Math.max(t.length * .62 * fs, sub.length * .55 * fs2) + 2 * pad;
+          if (sp2[1] - sp2[0] >= need) { ly = y; sp = sp2; break; }
+        }
+        if (ly === null) { /* pièce trop étroite : titre réduit au centre */ ly = c[1]; sp = span(ly) || [e[0], e[2]]; fs = Math.min(fs, (sp[1] - sp[0]) * .85 / (t.length * .62)); sub = ''; }
+        var lx = (sp[0] + sp[1]) / 2, top = (ly - e[1]) + (sub ? fs2 + 6 * k : 3 * k);
         var dk = w > 40 * k && h > 46 * k ? desks(p, I.cap || 0, I.m2, top, k) : [];
-        var ly = dk.length ? e[1] + fs + 5 * k : c[1] + (sub ? 0 : fs / 3);
-        if (dk.length && !inside(c[0], ly, p)) ly = c[1] - h * .25;
-        var lx = dk.length ? Math.max(e[0] + w * .5, c[0] - w * .25) : c[0]; if (!inside(lx, ly, p)) lx = c[0];
+        if (!dk.length && ly < c[1] - lh) { ly = c[1] - lh / 2 + fs * .7; var s3 = both(ly - fs * .85, ly + (sub ? fs2 + 4 * k : 0)); if (s3) lx = (s3[0] + s3[1]) / 2; }
         var tc = isSel ? DARK : (free ? DARK : '#A39D90');
-        g += '<text x="' + lx + '" y="' + ly + '" text-anchor="middle" font-size="' + fs + '" font-weight="800" fill="' + tc + '">' + esc(t) + '</text>';
-        if (sub) g += '<text x="' + lx + '" y="' + (ly + fs2 + 4 * k) + '" text-anchor="middle" font-size="' + fs2 + '" font-weight="500" fill="' + (isSel || free ? '#4C5D55' : '#ABA597') + '">' + esc(sub) + '</text>';
         dk.forEach(function (d) { g += '<rect x="' + d.x + '" y="' + d.y + '" width="' + d.w + '" height="' + d.h + '" rx="' + .8 * k + '" fill="#fff" stroke="' + (isSel ? '#B8A46A' : (free ? '#9DB3A5' : '#CFC9BC')) + '" stroke-width="' + .7 * k + '"/><circle cx="' + d.cx + '" cy="' + d.cy + '" r="' + d.cr + '" fill="' + (isSel ? '#8A6A18' : (free ? '#5E7D6B' : '#CFC9BC')) + '"/>'; });
-        if (isSel && w > 60 * k && h > 40 * k) { var pw = 46 * k, ph = 12 * k, px = e[2] - pw - 6 * k, py = e[3] - ph - 6 * k;
-          if (!inside(px, py + ph, p) || !inside(px + pw, py + ph, p)) { px = c[0] - pw / 2; py = Math.min(e[3] - ph - 6 * k, c[1] + h * .3); }
-          g += '<rect x="' + px + '" y="' + py + '" width="' + pw + '" height="' + ph + '" rx="' + ph / 2 + '" fill="' + GOLD + '"/><text x="' + (px + pw / 2) + '" y="' + (py + ph * .7) + '" text-anchor="middle" font-size="' + 6.5 * k + '" font-weight="800" letter-spacing="' + 1 * k + '" fill="#fff">PROPOSÉ</text>'; }
+        TX += '<text x="' + lx + '" y="' + ly + '" text-anchor="middle" font-size="' + fs + '" font-weight="800" fill="' + tc + '">' + esc(t) + '</text>';
+        if (sub) TX += '<text x="' + lx + '" y="' + (ly + fs2 + 4 * k) + '" text-anchor="middle" font-size="' + fs2 + '" font-weight="500" fill="' + (isSel || free ? '#4C5D55' : '#ABA597') + '">' + esc(sub) + '</text>';
+        if (isSel && w > 60 * k && h > 40 * k) { /* pastille PROPOSÉ : en bas, calée dans la largeur réelle */
+          var pw = 46 * k, ph = 12 * k, px = null, py;
+          for (py = e[3] - ph - 6 * k; py > ly + 8 * k; py -= 3 * k) { var s4 = both(py, py + ph); if (s4 && s4[1] - s4[0] > pw + 12 * k) { px = s4[1] - pw - 6 * k; break; } }
+          if (px === null) { px = c[0] - pw / 2; py = c[1] + h * .25; }
+          TX += '<rect x="' + px + '" y="' + py + '" width="' + pw + '" height="' + ph + '" rx="' + ph / 2 + '" fill="' + GOLD + '"/><text x="' + (px + pw / 2) + '" y="' + (py + ph * .7) + '" text-anchor="middle" font-size="' + 6.5 * k + '" font-weight="800" letter-spacing="' + 1 * k + '" fill="#fff">PROPOSÉ</text>'; }
       });
       g += '<path d="' + path(P.outline) + '" fill="none" stroke="' + DARK + '" stroke-width="' + (full ? 5 : 4) * k + '" stroke-linejoin="miter"/>';
       if (full && o.windows !== false) g += windows(P, k);
+      if (full && o.doors === true) g += doors(P, k);
+      g += TX;
       if (full && o.frame) { var f = o.frame; g += '<rect x="' + f[0] + '" y="' + f[1] + '" width="' + f[2] + '" height="' + f[3] + '" fill="none" stroke="' + GOLD + '" stroke-width="' + 2 * k + '" stroke-dasharray="' + 7 * k + ' ' + 5 * k + '"/>'
         + '<rect x="' + f[0] + '" y="' + f[1] + '" width="' + 74 * k + '" height="' + 13 * k + '" fill="' + GOLD_D + '"/><text x="' + (f[0] + 37 * k) + '" y="' + (f[1] + 9 * k) + '" text-anchor="middle" font-size="' + 6.6 * k + '" font-weight="800" letter-spacing="' + .9 * k + '" fill="#fff">' + esc(o.frameLabel || 'ZOOM CI-CONTRE') + '</text>'; }
       return g;
