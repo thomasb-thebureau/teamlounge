@@ -72,6 +72,64 @@
     return g;
   }
 
+
+  /* façade la mieux couverte par un groupe de bureaux (rue d'après les descriptions) */
+  function facade(P, k, refs) {
+    var o = P.outline, ps = P.rooms.filter(function (r) { return refs.indexOf(r.ref) >= 0; }).map(rect), best = null;
+    if (!ps.length) return null;
+    for (var i = 0; i < o.length; i++) {
+      var a = o[i], c = o[(i + 1) % o.length], dx = c[0] - a[0], dy = c[1] - a[1], len = Math.hypot(dx, dy); if (len < 30 * k) continue;
+      var ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+      if (!inside(a[0] + dx / 2 + nx * 6 * k, a[1] + dy / 2 + ny * 6 * k, o)) { nx = -nx; ny = -ny; }
+      var hit = [];
+      for (var t = .05; t < 1; t += .05) { var px = a[0] + dx * t + nx * 9 * k, py = a[1] + dy * t + ny * 9 * k; if (ps.some(function (p) { return inside(px, py, p); })) hit.push(t); }
+      var cov = hit.length * .05 * len;
+      if (cov > 0 && (!best || cov > best.cov)) best = { a: a, dx: dx, dy: dy, len: len, ux: ux, uy: uy, nx: -nx, ny: -ny, cov: cov, t0: hit[0], t1: hit[hit.length - 1] };
+    }
+    return best; /* nx, ny : normale vers l'extérieur */
+  }
+  function streetLabel(F, k, name, vb) {
+    var x0 = vb[0], y0 = vb[1], x1 = vb[0] + vb[2], y1 = vb[1] + vb[3], ts = [];
+    for (var t = 0; t <= 1; t += .02) { var px = F.a[0] + F.dx * t, py = F.a[1] + F.dy * t; if (px > x0 + 30 * k && px < x1 - 30 * k && py > y0 + 14 * k && py < y1 - 14 * k) ts.push(t); }
+    if (!ts.length) return '';
+    var lo = Math.max(ts[0], F.t0 - .1), hi = Math.min(ts[ts.length - 1], F.t1 + .1); if (hi < lo) { lo = ts[0]; hi = ts[ts.length - 1]; }
+    var t = (lo + hi) / 2, fs = 7.6 * k, off = 13 * k, px = F.a[0] + F.dx * t + F.nx * off, py = F.a[1] + F.dy * t + F.ny * off;
+    if (px < x0 + 4 * k || px > x1 - 4 * k || py < y0 + fs || py > y1 - 4 * k) return '';
+    var ang = Math.atan2(F.dy, F.dx) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang <= -90) ang += 180;
+    var room = (hi - lo) * F.len, txt = name.toUpperCase(), fit = Math.min(fs, room * .95 / (txt.length * .78));
+    return '<text transform="translate(' + px.toFixed(1) + ' ' + py.toFixed(1) + ') rotate(' + ang.toFixed(1) + ')" text-anchor="middle" dominant-baseline="middle" font-size="' + fit + '" font-weight="700" letter-spacing="' + 1.6 * k + '" fill="#8A8275">' + esc(txt) + '</text>';
+  }
+  /* échelle (d'après les surfaces) + nord (d'après la façade plein Sud) */
+  function mpuOf(P, inf) {
+    var v = P.rooms.map(function (r) { var I = inf(r.ref) || {}; return I.m2 ? Math.sqrt(I.m2 / area(rect(r))) : 0; }).filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; });
+    return v.length ? v[Math.floor(v.length / 2)] : 0;
+  }
+  function cartouche(P, k, vb, mpu, north) {
+    var M = 5; if (mpu) { var tg = vb[2] * .11 * mpu; M = [1, 2, 5, 10, 20].reduce(function (a, b) { return Math.abs(b - tg) < Math.abs(a - tg) ? b : a; }); } var L = mpu ? M / mpu : 0, cw = Math.max(L, 0) + (north ? 34 * k : 0) + 8 * k, ch = 30 * k, g = '';
+    if (!L && !north) return '';
+    var cs = [[vb[0] + vb[2] - cw - 8 * k, vb[1] + vb[3] - ch - 6 * k], [vb[0] + 8 * k, vb[1] + vb[3] - ch - 6 * k], [vb[0] + vb[2] - cw - 8 * k, vb[1] + 6 * k], [vb[0] + 8 * k, vb[1] + 6 * k]];
+    var outA = function (c) { var n = 0; for (var i = 0; i <= 6; i++) for (var j = 0; j <= 3; j++) if (!inside(c[0] + cw * i / 6, c[1] + ch * j / 3, P.outline)) n++; return n; };
+    cs.sort(function (a, b) { return outA(b) - outA(a); });
+    var x = cs[0][0], y = cs[0][1], cx = x + 4 * k;
+    if (L) { var by = y + ch - 9 * k;
+      g += '<rect x="' + cx + '" y="' + (by - 3 * k) + '" width="' + L / 2 + '" height="' + 3 * k + '" fill="#4A463E"/><rect x="' + (cx + L / 2) + '" y="' + (by - 3 * k) + '" width="' + L / 2 + '" height="' + 3 * k + '" fill="#fff" stroke="#4A463E" stroke-width="' + .7 * k + '"/>'
+        + '<text x="' + cx + '" y="' + (by + 7 * k) + '" font-size="' + 6 * k + '" font-weight="600" fill="#6E685C">0</text><text x="' + (cx + L) + '" y="' + (by + 7 * k) + '" text-anchor="end" font-size="' + 6 * k + '" font-weight="600" fill="#6E685C">' + M + ' m</text>';
+      cx += L + 12 * k; }
+    if (north) { var r = 11 * k, ox = cx + r, oy = y + ch / 2, a = Math.atan2(north[1], north[0]), c = Math.cos(a), s = Math.sin(a), px = -s, py = c;
+      g += '<circle cx="' + ox + '" cy="' + oy + '" r="' + r + '" fill="#fff" stroke="#CFC6B2" stroke-width="' + .8 * k + '"/>'
+        + '<path d="M' + (ox + c * r * .82) + ' ' + (oy + s * r * .82) + 'L' + (ox + px * r * .3) + ' ' + (oy + py * r * .3) + 'L' + (ox - px * r * .3) + ' ' + (oy - py * r * .3) + 'Z" fill="' + GOLD + '"/>'
+        + '<path d="M' + (ox - c * r * .82) + ' ' + (oy - s * r * .82) + 'L' + (ox + px * r * .3) + ' ' + (oy + py * r * .3) + 'L' + (ox - px * r * .3) + ' ' + (oy - py * r * .3) + 'Z" fill="#D9D3C4"/>'
+        + '<text x="' + (ox + c * (r + 6 * k)) + '" y="' + (oy + s * (r + 6 * k)) + '" text-anchor="middle" dominant-baseline="middle" font-size="' + 6.5 * k + '" font-weight="800" fill="' + GOLD_D + '">N</text>'; }
+    return g;
+  }
+  /* pictogrammes : ascenseur, tisanerie */
+  function picto(kind, x, y, k) {
+    var r = 6.5 * k;
+    if (kind === 'lift') return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#fff" stroke="#A39D90" stroke-width="' + .7 * k + '"/><path d="M' + (x - 2.6 * k) + ' ' + (y - .8 * k) + 'L' + x + ' ' + (y - 3.8 * k) + 'L' + (x + 2.6 * k) + ' ' + (y - .8 * k) + 'ZM' + (x - 2.6 * k) + ' ' + (y + .8 * k) + 'L' + x + ' ' + (y + 3.8 * k) + 'L' + (x + 2.6 * k) + ' ' + (y + .8 * k) + 'Z" fill="#6E685C"/>';
+    if (kind === 'tis') return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#fff" stroke="#C9B88A" stroke-width="' + .7 * k + '"/><path d="M' + (x - 3 * k) + ' ' + (y - 2.2 * k) + 'h' + 4.6 * k + 'v' + 3 * k + 'a' + 2.3 * k + ' ' + 2.3 * k + ' 0 0 1 -' + 4.6 * k + ' 0z" fill="' + GOLD + '"/><path d="M' + (x + 1.6 * k) + ' ' + (y - 1.2 * k) + 'a' + 1.4 * k + ' ' + 1.4 * k + ' 0 0 1 0 ' + 2.8 * k + '" fill="none" stroke="' + GOLD + '" stroke-width="' + .8 * k + '"/><line x1="' + (x - 3.6 * k) + '" y1="' + (y + 3.6 * k) + '" x2="' + (x + 2.2 * k) + '" y2="' + (y + 3.6 * k) + '" stroke="' + GOLD + '" stroke-width="' + .8 * k + '"/>';
+    return '';
+  }
+
   var UID = 0;
   /* portes : sur le mur du bureau qui donne sur une circulation (couloir, palier), arc en pointillés + battant */
   function doors(P, k) {
@@ -124,11 +182,12 @@
       + '<pattern id="' + U + 'hC" width="' + 9 * sc + '" height="' + 9 * sc + '" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="' + 9 * sc + '" height="' + 9 * sc + '" fill="#FBF8F1"/><line x1="0" y1="0" x2="0" y2="' + 9 * sc + '" stroke="#ECE3CF" stroke-width="' + 1.6 * sc + '"/></pattern></defs>';
     s += '<rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" fill="#fff"/>';
 
+    var PI = '';
     function floor(full) {
-      var g = '', k = full ? sc : BW / 900;
+      var g = '', k = full ? sc : BW / 900; PI = '';
       g += '<path d="' + path(P.outline) + '" fill="#F4F2EC"/>';
       (P.courts || []).forEach(function (c) { var p = rect(c); g += '<path d="' + path(p) + '" fill="url(#' + U + 'hC)" stroke="' + DARK + '" stroke-width="' + 3 * k + '"/>';
-        if (full) { var q = cen(p); g += '<text x="' + q[0] + '" y="' + (q[1] + 3 * k) + '" text-anchor="middle" font-size="' + 9 * k + '" font-weight="700" letter-spacing="' + 2.2 * k + '" fill="' + GOLD_D + '">' + esc(c.label || 'COUR') + '</text>'; } });
+        if (full) { var q = cen(p); g += '<text x="' + q[0] + '" y="' + (q[1] + 3 * k) + '" text-anchor="middle" font-size="' + 9 * k + '" font-weight="700" letter-spacing="' + 2.2 * k + '" fill="' + GOLD_D + '">' + esc(c.label || o.courtLabel || 'COUR') + '</text>'; } });
       var FILL = { tis: '#F3EBD9', acc: '#F3EBD9', wc: '#E7EEF2', lift: '#E9E6DF', booth: '#F3EBD9', circ: '#F4F2EC', meet: '#E7EEF4', stair: '#FFFFFF', terr: '#EEF2E6' };
       (P.zones || []).forEach(function (z) {
         var p = rect(z), e = ext(p), cx = (e[0] + e[2]) / 2, cy = (e[1] + e[3]) / 2, w = e[2] - e[0], h = e[3] - e[1];
@@ -142,6 +201,7 @@
           for (var i = 1; i < n; i++) g += v ? '<line x1="' + e[0] + '" y1="' + (e[1] + h * i / n) + '" x2="' + e[2] + '" y2="' + (e[1] + h * i / n) + '" stroke="#DDD7CA" stroke-width="' + .8 * k + '"/>' : '<line x1="' + (e[0] + w * i / n) + '" y1="' + e[1] + '" x2="' + (e[0] + w * i / n) + '" y2="' + e[3] + '" stroke="#DDD7CA" stroke-width="' + .8 * k + '"/>'; }
         if (z.kind === 'lift') g += '<path d="M' + e[0] + ' ' + e[1] + 'L' + e[2] + ' ' + e[3] + 'M' + e[2] + ' ' + e[1] + 'L' + e[0] + ' ' + e[3] + '" stroke="#CFC9BB" stroke-width="' + .8 * k + '"/>';
         if (!full) return;
+        if (z.kind === 'lift' && w > 14 * k && h > 14 * k) PI += picto('lift', cx, cy, k);
         if (z.kind === 'tis' && ((w > 60 * k && h > 34 * k) || (h > 60 * k && w > 34 * k))) { /* grande table + tabourets, dans le sens de la pièce */
           var V = h > w, L = (V ? h : w) * .6, T = Math.min((V ? w : h) * .22, 12 * k), ns = Math.max(3, Math.min(7, Math.floor(L / (14 * k))));
           var tx = V ? cx - T / 2 + (z.label ? w * .14 : 0) : cx - L / 2, ty = V ? cy - L / 2 : cy + 4 * k;
@@ -157,6 +217,7 @@
           var fs = (z.small ? 6.5 : 7.5) * k, lbl = z.label.toUpperCase(), tc = z.kind === 'wc' ? '#5B7C8D' : (z.kind === 'meet' ? '#3E5872' : '#8C8677');
           var ty2 = (z.kind === 'tis' || z.kind === 'meet') && h > 34 * k ? cy - 8 * k : cy + fs / 3;
           var fit = Math.min(fs, (z.vert ? h : w) * .9 / (lbl.length * .62));
+          if (z.kind === 'tis' && !z.vert && h > 40 * k && w > 30 * k && ty2 - fit - 9 * k > e[1] + 7 * k) PI += picto('tis', cx, ty2 - fit - 8 * k, k);
           g += z.vert ? '<text transform="translate(' + (cx - (z.kind === 'tis' && w > 34 * k ? w * .2 : 0) + fit / 3) + ' ' + cy + ') rotate(-90)" text-anchor="middle" font-size="' + fit + '" font-weight="700" letter-spacing="' + .8 * k + '" fill="' + tc + '">' + esc(lbl) + '</text>'
             : '<text x="' + cx + '" y="' + ty2 + '" text-anchor="middle" font-size="' + fit + '" font-weight="700" letter-spacing="' + .8 * k + '" fill="' + tc + '">' + esc(lbl) + '</text>';
         }
@@ -196,7 +257,8 @@
       g += '<path d="' + path(P.outline) + '" fill="none" stroke="' + DARK + '" stroke-width="' + (full ? 5 : 4) * k + '" stroke-linejoin="miter"/>';
       if (full && o.windows !== false) g += windows(P, k);
       if (full && o.doors === true) g += doors(P, k);
-      g += TX;
+      g += PI + TX;
+      if (full && o.streets) o.streets.forEach(function (st2) { var F = facade(P, k, st2.refs); if (F) g += streetLabel(F, k, st2.name, vb); });
       if (full && o.frame) { var f = o.frame; g += '<rect x="' + f[0] + '" y="' + f[1] + '" width="' + f[2] + '" height="' + f[3] + '" fill="none" stroke="' + GOLD + '" stroke-width="' + 2 * k + '" stroke-dasharray="' + 7 * k + ' ' + 5 * k + '"/>'
         + '<rect x="' + f[0] + '" y="' + f[1] + '" width="' + 74 * k + '" height="' + 13 * k + '" fill="' + GOLD_D + '"/><text x="' + (f[0] + 37 * k) + '" y="' + (f[1] + 9 * k) + '" text-anchor="middle" font-size="' + 6.6 * k + '" font-weight="800" letter-spacing="' + .9 * k + '" fill="#fff">' + esc(o.frameLabel || 'ZOOM CI-CONTRE') + '</text>'; }
       return g;
@@ -208,6 +270,10 @@
       if (X1 < b[2]) s += '<rect x="' + (X1 - fw) + '" y="' + Y0 + '" width="' + fw + '" height="' + vb[3] + '" fill="url(#' + U + 'fr)"/>';
       if (Y0 > b[1]) s += '<rect x="' + X0 + '" y="' + Y0 + '" width="' + vb[2] + '" height="' + fw + '" fill="url(#' + U + 'ft)"/>';
       if (Y1 < b[3]) s += '<rect x="' + X0 + '" y="' + (Y1 - fw) + '" width="' + vb[2] + '" height="' + fw + '" fill="url(#' + U + 'fb)"/>'; }
+    if (o.scale !== false || o.south) {
+      var N = null; if (o.south && o.south.length) { var FS = facade(P, sc, o.south); if (FS) N = [-FS.nx, -FS.ny]; }
+      s += cartouche(P, sc, vb, o.scale !== false ? mpuOf(P, inf) : 0, N);
+    }
     /* vignette : étage complet + cadre de la zone zoomée */
     if (o.inset !== false && !o.zoom && vb[2] < BW * 0.95) {
       var iw = vb[2] * .24, ih = iw * BH / BW, kk = iw / BW, se = ext(sp);
