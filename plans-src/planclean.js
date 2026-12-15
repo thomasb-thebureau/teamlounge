@@ -39,14 +39,48 @@
     return [];
   }
 
+  /* zoom « aile » : pièces voisines de la sélection, cadrage aligné sur leurs murs */
+  function zoomVB(P, sp, ar) {
+    var b = P.box, BW = b[2] - b[0], BH = b[3] - b[1], e = ext(sp), pad = Math.max(BW, BH) * .17, tol = Math.max(BW, BH) * .04;
+    var W = [e[0] - pad, e[1] - pad, e[2] + pad, e[3] + pad], u = e.slice();
+    P.rooms.concat((P.zones || []).filter(function (z) { return z.kind !== 'terr' && z.kind !== 'circ'; })).forEach(function (r) { var p = rect(r), q = ext(p);
+      if (q[0] > W[0] - tol && q[2] < W[2] + tol && q[1] > W[1] - tol && q[3] < W[3] + tol) { u[0] = Math.min(u[0], q[0]); u[1] = Math.min(u[1], q[1]); u[2] = Math.max(u[2], q[2]); u[3] = Math.max(u[3], q[3]); } });
+    u = [Math.max(u[0], b[0]), Math.max(u[1], b[1]), Math.min(u[2], b[2]), Math.min(u[3], b[3])];
+    var m = Math.max(BW, BH) * .03, w = u[2] - u[0] + 2 * m, h = u[3] - u[1] + 2 * m;
+    w = Math.max(w, BW * .4); h = Math.max(h, BH * .4);
+    if (w / h < ar) w = h * ar; else h = w / ar;
+    var cx = (u[0] + u[2]) / 2, cy = (u[1] + u[3]) / 2;
+    var x = Math.max(b[0] - m, Math.min(cx - w / 2, b[2] + m - w)), y = Math.max(b[1] - m, Math.min(cy - h / 2, b[3] + m - h));
+    if (w > BW + 2 * m) x = cx - w / 2; if (h > BH + 2 * m) y = cy - h / 2;
+    return [x, y, w, h];
+  }
+  G.planZoomRect = function (P0, sel, rot, ar) { var P = rot ? rotate(P0) : P0, sp = [].concat.apply([], P.rooms.filter(function (r) { return sel.indexOf(r.ref) >= 0; }).map(rect)); return zoomVB(P, sp, ar || 1.3); };
+  /* fenêtres : sur les murs de façade qui bordent un bureau ou une salle */
+  function windows(P, k) {
+    var g = '', o = P.outline, sp = 46 * k, L = 20 * k;
+    var spaces = P.rooms.map(rect).concat((P.zones || []).filter(function (z) { return z.kind === 'meet'; }).map(rect));
+    var inCourt = function (x, y) { return (P.courts || []).some(function (c) { return inside(x, y, rect(c)); }); };
+    for (var i = 0; i < o.length; i++) {
+      var a = o[i], c = o[(i + 1) % o.length], dx = c[0] - a[0], dy = c[1] - a[1], len = Math.hypot(dx, dy); if (len < L * 1.6) continue;
+      var ux = dx / len, uy = dy / len, nx = -uy, ny = ux, n = Math.floor((len - 10 * k) / sp);
+      if (!inside(a[0] + dx / 2 + nx * 6 * k, a[1] + dy / 2 + ny * 6 * k, o)) { nx = -nx; ny = -ny; }
+      for (var j = 0; j < n; j++) { var t = (len - n * sp) / 2 + sp * (j + .5), px = a[0] + ux * t, py = a[1] + uy * t, qx = px + nx * 9 * k, qy = py + ny * 9 * k;
+        if (inCourt(qx, qy) || !spaces.some(function (p) { return inside(qx, qy, p); })) continue;
+        g += '<line x1="' + (px - ux * L / 2) + '" y1="' + (py - uy * L / 2) + '" x2="' + (px + ux * L / 2) + '" y2="' + (py + uy * L / 2) + '" stroke="#B7CDD6" stroke-width="' + 5.2 * k + '"/>'; }
+    }
+    return g;
+  }
+
+  var UID = 0;
   function planClean(P0, o) {
-    o = o || {};
+    o = o || {}; var U = 'p' + (++UID) + '_';
     var P = o.rot ? rotate(P0) : P0, sel = o.sel || [], st = o.status || function () { return 'occupied'; }, inf = o.info || function () { return null; };
     var b = P.box, BW = b[2] - b[0], BH = b[3] - b[1];
     /* cadrage : autour de la sélection, élargi ; étage entier si la sélection couvre déjà l'essentiel */
     var sp = [].concat.apply([], P.rooms.filter(function (r) { return sel.indexOf(r.ref) >= 0; }).map(rect));
     var vb = [b[0], b[1], BW, BH];
-    if (sp.length && o.crop !== false) {
+    if (sp.length && o.zoom) vb = zoomVB(P, sp, o.aspect || 1.3);
+    else if (sp.length && o.crop !== false) {
       var e = ext(sp), cx = (e[0] + e[2]) / 2, cy = (e[1] + e[3]) / 2;
       var w = Math.max((e[2] - e[0]) * 2.6, BW * 0.42), h = Math.max((e[3] - e[1]) * 2.4, BH * 0.5);
       var ar = o.aspect || 1.55; if (w / h < ar) w = h * ar; else h = w / ar;
@@ -54,17 +88,17 @@
         vb = [Math.max(b[0] - 30, Math.min(cx - w / 2, b[2] + 30 - w)), Math.max(b[1] - 30, Math.min(cy - h / 2, b[3] + 30 - h)), w, h]; }
     }
     if (vb[2] === BW) { var pad = BW * 0.04; vb = [b[0] - pad, b[1] - pad, BW + 2 * pad, BH + 2 * pad]; }
-    var sc = vb[2] / 900, s = '';
+    var sc = vb[2] / (o.zoom ? 720 : 900), s = '';
     s += '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb.map(function (v) { return v.toFixed(1); }).join(' ') + '" font-family="Plus Jakarta Sans,Helvetica,Arial,sans-serif">';
-    s += '<defs><clipPath id="cv"><rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '"/></clipPath>'
-      + '<pattern id="hO" width="' + 6 * sc + '" height="' + 6 * sc + '" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="' + 6 * sc + '" height="' + 6 * sc + '" fill="#F5F3EE"/><line x1="0" y1="0" x2="0" y2="' + 6 * sc + '" stroke="#DCD7CC" stroke-width="' + 1.6 * sc + '"/></pattern>'
-      + '<pattern id="hC" width="' + 9 * sc + '" height="' + 9 * sc + '" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="' + 9 * sc + '" height="' + 9 * sc + '" fill="#FBF8F1"/><line x1="0" y1="0" x2="0" y2="' + 9 * sc + '" stroke="#ECE3CF" stroke-width="' + 1.6 * sc + '"/></pattern></defs>';
+    s += '<defs><clipPath id="' + U + 'cv"><rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '"/></clipPath>'
+      + '<pattern id="' + U + 'hO" width="' + 6 * sc + '" height="' + 6 * sc + '" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="' + 6 * sc + '" height="' + 6 * sc + '" fill="#F5F3EE"/><line x1="0" y1="0" x2="0" y2="' + 6 * sc + '" stroke="#DCD7CC" stroke-width="' + 1.6 * sc + '"/></pattern>'
+      + '<pattern id="' + U + 'hC" width="' + 9 * sc + '" height="' + 9 * sc + '" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="' + 9 * sc + '" height="' + 9 * sc + '" fill="#FBF8F1"/><line x1="0" y1="0" x2="0" y2="' + 9 * sc + '" stroke="#ECE3CF" stroke-width="' + 1.6 * sc + '"/></pattern></defs>';
     s += '<rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" fill="#fff"/>';
 
     function floor(full) {
       var g = '', k = full ? sc : BW / 900;
       g += '<path d="' + path(P.outline) + '" fill="#F4F2EC"/>';
-      (P.courts || []).forEach(function (c) { var p = rect(c); g += '<path d="' + path(p) + '" fill="url(#hC)" stroke="' + DARK + '" stroke-width="' + 3 * k + '"/>';
+      (P.courts || []).forEach(function (c) { var p = rect(c); g += '<path d="' + path(p) + '" fill="url(#' + U + 'hC)" stroke="' + DARK + '" stroke-width="' + 3 * k + '"/>';
         if (full) { var q = cen(p); g += '<text x="' + q[0] + '" y="' + (q[1] + 3 * k) + '" text-anchor="middle" font-size="' + 9 * k + '" font-weight="700" letter-spacing="' + 2.2 * k + '" fill="' + GOLD_D + '">' + esc(c.label || 'COUR') + '</text>'; } });
       var FILL = { tis: '#F3EBD9', acc: '#F3EBD9', wc: '#E7EEF2', lift: '#E9E6DF', booth: '#F3EBD9', circ: '#F4F2EC', meet: '#E7EEF4', stair: '#FFFFFF', terr: '#EEF2E6' };
       (P.zones || []).forEach(function (z) {
@@ -100,7 +134,7 @@
       });
       P.rooms.forEach(function (r) {
         var p = rect(r), isSel = sel.indexOf(r.ref) >= 0, sv = st(r.ref), free = sv === 'immediate', I = inf(r.ref) || {};
-        var fill = isSel ? '#F6EDD3' : (free ? '#E3EEE7' : 'url(#hO)'), stroke = isSel ? GOLD : (free ? '#A9C2B3' : '#D6D0C3');
+        var fill = isSel ? '#F6EDD3' : (free ? '#E3EEE7' : 'url(#' + U + 'hO)'), stroke = isSel ? GOLD : (free ? '#A9C2B3' : '#D6D0C3');
         g += '<path d="' + path(p) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (isSel ? 3.2 : 1.1) * k + '" stroke-linejoin="round"/>';
         if (!full || !r.ref || r.noLabel) { if (!full && isSel) g += '<path d="' + path(p) + '" fill="' + GOLD + '" opacity=".85"/>'; return; }
         var e = ext(p), w = e[2] - e[0], h = e[3] - e[1], c = r.lp || cen(p), t = r.label || r.ref;
@@ -119,11 +153,20 @@
           g += '<rect x="' + px + '" y="' + py + '" width="' + pw + '" height="' + ph + '" rx="' + ph / 2 + '" fill="' + GOLD + '"/><text x="' + (px + pw / 2) + '" y="' + (py + ph * .7) + '" text-anchor="middle" font-size="' + 6.5 * k + '" font-weight="800" letter-spacing="' + 1 * k + '" fill="#fff">PROPOSÉ</text>'; }
       });
       g += '<path d="' + path(P.outline) + '" fill="none" stroke="' + DARK + '" stroke-width="' + (full ? 5 : 4) * k + '" stroke-linejoin="miter"/>';
+      if (full && o.windows !== false) g += windows(P, k);
+      if (full && o.frame) { var f = o.frame; g += '<rect x="' + f[0] + '" y="' + f[1] + '" width="' + f[2] + '" height="' + f[3] + '" fill="none" stroke="' + GOLD + '" stroke-width="' + 2 * k + '" stroke-dasharray="' + 7 * k + ' ' + 5 * k + '"/>'
+        + '<rect x="' + f[0] + '" y="' + f[1] + '" width="' + 74 * k + '" height="' + 13 * k + '" fill="' + GOLD_D + '"/><text x="' + (f[0] + 37 * k) + '" y="' + (f[1] + 9 * k) + '" text-anchor="middle" font-size="' + 6.6 * k + '" font-weight="800" letter-spacing="' + .9 * k + '" fill="#fff">' + esc(o.frameLabel || 'ZOOM CI-CONTRE') + '</text>'; }
       return g;
     }
-    s += '<g clip-path="url(#cv)">' + floor(true) + '</g>';
+    s += '<g clip-path="url(#' + U + 'cv)">' + floor(true) + '</g>';
+    if (o.zoom) { var fw = 26 * sc, X0 = vb[0], Y0 = vb[1], X1 = vb[0] + vb[2], Y1 = vb[1] + vb[3];
+      s += '<defs><linearGradient id="' + U + 'fl" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="' + U + 'fr" x1="1" x2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="' + U + 'ft" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="' + U + 'fb" x1="0" x2="0" y1="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
+      if (X0 > b[0]) s += '<rect x="' + X0 + '" y="' + Y0 + '" width="' + fw + '" height="' + vb[3] + '" fill="url(#' + U + 'fl)"/>';
+      if (X1 < b[2]) s += '<rect x="' + (X1 - fw) + '" y="' + Y0 + '" width="' + fw + '" height="' + vb[3] + '" fill="url(#' + U + 'fr)"/>';
+      if (Y0 > b[1]) s += '<rect x="' + X0 + '" y="' + Y0 + '" width="' + vb[2] + '" height="' + fw + '" fill="url(#' + U + 'ft)"/>';
+      if (Y1 < b[3]) s += '<rect x="' + X0 + '" y="' + (Y1 - fw) + '" width="' + vb[2] + '" height="' + fw + '" fill="url(#' + U + 'fb)"/>'; }
     /* vignette : étage complet + cadre de la zone zoomée */
-    if (o.inset !== false && vb[2] < BW * 0.95) {
+    if (o.inset !== false && !o.zoom && vb[2] < BW * 0.95) {
       var iw = vb[2] * .24, ih = iw * BH / BW, kk = iw / BW, se = ext(sp);
       /* coin le plus éloigné de la sélection */
       var cs = [[vb[0] + 10 * sc, vb[1] + 10 * sc], [vb[0] + vb[2] - iw - 10 * sc, vb[1] + 10 * sc], [vb[0] + 10 * sc, vb[1] + vb[3] - ih - 22 * sc], [vb[0] + vb[2] - iw - 10 * sc, vb[1] + vb[3] - ih - 22 * sc]];
