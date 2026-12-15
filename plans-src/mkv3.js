@@ -46,48 +46,46 @@ function why(ref, grp) {
 const CLIENT = 'Camille Martin · Société Exemple';
 const fill = (src, pad) => `<div style="position:relative; flex:1; min-height:0; background:#FFFFFF; border:1px solid rgba(15,15,15,0.10);"><img src="${src}" style="position:absolute; left:${pad}px; top:${pad}px; width:calc(100% - ${2 * pad}px); height:calc(100% - ${2 * pad}px); object-fit:contain;"></div>`;
 const kicker = t => `<div style="font-size:9px; font-weight:700; letter-spacing:0.22em; text-transform:uppercase; color:${GOLDAA};">${t}</div>`;
-const bigT = (t, s) => `<div style="display:flex; align-items:baseline; gap:12px; margin:4px 0 12px;"><span style="${SERIF} font-weight:300; font-size:34px; line-height:1; letter-spacing:-0.01em;">${t}</span>${s ? `<span style="${SERIF} font-style:italic; font-size:14px; color:rgba(15,15,15,0.6);">${s}</span>` : ''}</div>`;
+const bigT = (t, s) => `<div style="display:flex; align-items:baseline; gap:12px; margin:5px 0 12px;"><span style="font-size:24px; font-weight:200; letter-spacing:-0.02em; line-height:1.1;">${t}</span>${s ? `<span style="font-size:10.5px; font-weight:500; letter-spacing:0.04em; color:rgba(15,15,15,0.5);">${s}</span>` : ''}</div>`;
 let PN = 1;
 function pg(section, body) {
   PN++;
   return `<section class="pg" style="width:297mm; height:210mm; box-sizing:border-box; padding:9mm 11mm 7mm; display:flex; flex-direction:column; background:#FAFAFA; font-family:'Plus Jakarta Sans',sans-serif; color:${INK}; font-size:11px; line-height:1.5; overflow:hidden;">`
-    + `<div style="display:flex; align-items:center; gap:16px; padding-bottom:9px; border-bottom:1px solid ${GOLD};"><img src="http://localhost:8765/logo.svg" style="height:17px; width:auto;"><span style="width:1px; height:14px; background:rgba(15,15,15,0.2);"></span><span style="font-size:9px; font-weight:700; letter-spacing:0.2em; text-transform:uppercase; color:${GOLDAA};">${section}</span><span style="margin-left:auto; ${SERIF} font-style:italic; font-size:12px; color:rgba(15,15,15,0.6);">${CLIENT}</span></div>`
+    + `<div style="display:flex; align-items:center; gap:16px; padding-bottom:9px; border-bottom:1px solid ${GOLD};"><img src="http://localhost:8765/logo.svg" style="height:17px; width:auto;"><span style="width:1px; height:14px; background:rgba(15,15,15,0.2);"></span><span style="font-size:9px; font-weight:700; letter-spacing:0.2em; text-transform:uppercase; color:${GOLDAA};">${section}</span><span style="margin-left:auto; font-weight:400; font-size:12px; color:rgba(15,15,15,0.6);">${CLIENT}</span></div>`
     + `<div style="flex:1; min-height:0; display:flex; padding-top:14px;">${body}</div>`
     + `<div style="display:flex; align-items:center; gap:12px; padding-top:7px; margin-top:10px; border-top:0.5px solid rgba(15,15,15,0.15); font-size:8.5px; color:rgba(15,15,15,0.5); letter-spacing:0.04em;"><span>Proposition personnalisée · 15/12/2026</span><span style="margin-left:auto;">thebureau.paris</span><span class="pn" style="font-weight:700; color:${GOLDAA}; letter-spacing:0.1em;"></span></div></section>`;
 }
-const legend = `<div style="margin-top:9px; line-height:1.8;">${LEG}</div>${NOTE}`;
+const legend = `<div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px 0; margin-top:10px; padding-top:8px; border-top:0.5px solid rgba(15,15,15,0.10);">${LEG}<span style="margin-left:auto;">${NOTE}</span></div>`;
 function reperes2(k, refs) {
   const Z = FL[k].zones, has = t => Z.some(z => z.kind === t), free = FL[k].rooms.map(r => r.ref).filter(r => !refs.includes(r) && ST[r] === 'immediate' && D[r] && D[r].cap);
   const amen = [has('tis') && 'Tisanerie', has('meet') && 'Salle de réunion', has('lift') && 'Ascenseur', has('wc') && 'Sanitaires', has('booth') && 'Cabines téléphoniques'].filter(Boolean);
   return `<div style="background:${IVORY}; border-left:3px solid ${GOLD}; padding:13px 16px 11px;">${kicker('Repères à cet étage')}<div style="height:7px"></div>`
     + refs.map(r => `<div style="display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:0.5px solid rgba(15,15,15,0.12);"><span style="display:inline-block; background:${SLATE}; color:#FAFAFA; font-size:9px; font-weight:700; letter-spacing:0.06em; padding:3px 8px;">${r}</span><span style="font-size:11px;">${num(D[r].surface)} m² · ${D[r].cap} postes</span><span style="margin-left:auto; font-size:9px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:${GOLDAA};">Proposé</span></div>`).join('')
-    + `<div style="${SERIF} font-style:italic; font-size:12.5px; color:rgba(15,15,15,0.7); margin-top:8px; line-height:1.5;">${amen.join(' · ')}${free.length ? `<br>Autres bureaux libres : ${free.slice(0, 4).join(', ')}` : ''}</div></div>`;
+    + `<div style="font-weight:400; font-size:12.5px; color:rgba(15,15,15,0.7); margin-top:8px; line-height:1.5;">${amen.join(' · ')}${free.length ? `<br>Autres bureaux libres : ${free.slice(0, 4).join(', ')}` : ''}</div></div>`;
 }
 function floorPage(k, refs, opt) {
   const b = k.slice(0, 3), et = etN(k);
-  return pg(optTag(opt) + 'Situation dans l’immeuble', `<div style="flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:26px; min-height:0;">`
-    + `<div style="display:flex; flex-direction:column; min-height:0;">${kicker(BLD[b][0] + ' · ' + BLD[b][1])}${bigT(ETL(et).charAt(0).toUpperCase() + ETL(et).slice(1), 'plan complet')}`
-    + `<div style="height:62mm; display:flex;">${fill(fullPlan(k, refs, 520), 10)}</div><div style="height:12px"></div>${reperes2(k, refs)}<div style="margin-top:auto;">${legend}</div></div>`
-    + `<div style="display:flex; flex-direction:column; min-height:0;">${kicker('Zoom')}${bigT('Autour de ' + refs.join(' et '))}<div style="flex:1; min-height:0; display:flex; flex-direction:column; justify-content:center;">${box(`<img src="${zoomPlan(k, refs, 560, 0.92, true)}" style="display:block; width:100%; height:auto; max-height:138mm; object-fit:contain;">`)}</div></div></div>`);
+  return pg(optTag(opt) + 'Situation dans l’immeuble', `<div style="flex:1; display:flex; flex-direction:column; min-height:0;"><div style="flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:26px; min-height:0;">`
+    + `<div style="display:flex; flex-direction:column; min-height:0;">${kicker(BLD[b][0] + ' · ' + BLD[b][1])}${bigT(`Plan du <b style="font-weight:800">${ETL(et)}</b>`)}${fill(fullPlan(k, refs, 520), 12)}<div style="height:12px"></div>${reperes2(k, refs)}</div>`
+    + `<div style="display:flex; flex-direction:column; min-height:0;">${kicker('Zoom')}${bigT(`Autour de <b style="font-weight:800">${refs.join(' et ')}</b>`)}${fill(zoomPlan(k, refs, 560, 0.92, true), 14)}</div></div>${legend}</div>`);
 }
 function officePage(ref, opt, grp) {
   const o = D[ref], k = floorOf(ref), et = etN(k), b = k.slice(0, 3);
-  return pg(optTag(opt) + 'Le bureau ' + ref, `<div style="flex:1; display:grid; grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr); gap:26px; min-height:0;">`
-    + `<div style="display:flex; flex-direction:column; min-height:0;">${kicker(BLD[b][0] + ' · ' + ETL(et))}${bigT(ref, num(o.surface) + ' m² · ' + o.cap + ' postes')}`
-    + `<div style="flex:1; min-height:0; display:flex; flex-direction:column; justify-content:center;">${box(`<img src="${zoomPlan(k, [ref], 520, 0.9, true)}" style="display:block; width:100%; height:auto; max-height:92mm; object-fit:contain;">`)}</div>`
-    + `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:10px;">${tile(num(o.surface) + ' m²', 'Surface')}${tile(o.cap, 'Postes')}${tile(ETS(et), 'Étage')}${tile(dispo(o), 'Disponibilité')}</div>${legend}</div>`
-    + `<div style="display:flex; flex-direction:column; min-height:0;">${kicker('En images')}<div style="height:10px"></div>`
+  return pg(optTag(opt) + 'Le bureau ' + ref, `<div style="flex:1; display:flex; flex-direction:column; min-height:0;"><div style="flex:1; display:grid; grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr); gap:26px; min-height:0;">`
+    + `<div style="display:flex; flex-direction:column; min-height:0;">${kicker(BLD[b][0] + ' · ' + ETL(et))}${bigT(`Bureau <b style="font-weight:800">${ref}</b>`, num(o.surface) + ' m² · ' + o.cap + ' postes')}${fill(zoomPlan(k, [ref], 520, 0.9, true), 14)}`
+    + `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px;">${tile(num(o.surface) + ' m²', 'Surface')}${tile(o.cap, 'Postes')}${tile(ETS(et), 'Étage')}${tile(dispo(o), 'Disponibilité')}</div></div>`
+    + `<div style="display:flex; flex-direction:column; min-height:0;">${kicker('En images')}${bigT(`Vues du <b style="font-weight:800">bureau</b>`)}`
     + `<div style="flex:1; min-height:0; display:grid; grid-template-columns:2fr 1fr; grid-template-rows:1fr 1fr; gap:4px;">${photo(`img/${ref}_A1.jpg`, 'Depuis la porte', 'grid-row:1 / span 2;')}${photo(`img/${ref}_A2.jpg`, 'Contrechamp', '')}${photo(`img/${ref}_A3.jpg`, 'Vue fenêtre', '')}</div>`
     + `<div style="margin-top:8px; background:${IVORY}; border-left:3px solid ${GOLD}; padding:12px 16px 9px;">${kicker('Pourquoi ' + ref)}<div style="height:6px"></div>`
     + why(ref, grp).map(t => `<div style="display:grid; grid-template-columns:12px minmax(0,1fr); gap:6px; font-size:10.5px; line-height:1.5; font-weight:300; margin-bottom:2px;"><span style="color:${GOLD}; font-weight:700;">›</span><span>${t}</span></div>`).join('')
-    + `</div></div></div>`);
+    + `</div></div></div>${legend}</div>`);
 }
 // Bandeau photos en page 1, sous le récapitulatif
 function strip(items, h) {
   return `<div class="kt strip" style="margin-top:${h > 30 ? 22 : 8}px;">${head('Vos bureaux en images')}<div style="display:grid; grid-template-columns:repeat(${items.length},1fr); gap:6px;">`
     + items.map(([r, opt]) => `<div style="position:relative; height:${h}mm; overflow:hidden; background:#E9E6DF;"><img src="img/${r}_A1.jpg" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 60%;"><div style="position:absolute; left:0; right:0; bottom:0; height:60%; background:linear-gradient(to top, rgba(15,15,15,0.62), rgba(15,15,15,0));"></div>`
       + (opt ? `<span style="position:absolute; left:7px; top:7px; background:${GOLD}; color:#FAFAFA; font-size:8px; font-weight:700; letter-spacing:0.08em; padding:2px 7px;">${opt}</span>` : '')
-      + `<div style="position:absolute; left:9px; right:9px; bottom:6px; display:flex; align-items:baseline; gap:7px; color:#FAFAFA;"><span style="font-weight:700; font-size:11.5px;">${r}</span><span style="${SERIF} font-style:italic; font-size:11px; opacity:.85;">${ETL(etN(floorOf(r)))}</span><span style="margin-left:auto; font-size:9.5px;">${num(D[r].surface)} m² · ${D[r].cap} postes</span></div></div>`).join('')
+      + `<div style="position:absolute; left:9px; right:9px; bottom:6px; display:flex; align-items:baseline; gap:7px; color:#FAFAFA;"><span style="font-weight:700; font-size:11.5px;">${r}</span><span style="font-weight:400; font-size:11px; opacity:.85;">${ETL(etN(floorOf(r)))}</span><span style="margin-left:auto; font-size:9.5px;">${num(D[r].surface)} m² · ${D[r].cap} postes</span></div></div>`).join('')
     + `</div></div>`;
 }
 const PRINT = `<style>@page{size:297mm 210mm;margin:0}html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -105,13 +103,13 @@ const tot = refs => refs.reduce((a, r) => a + D[r].prix, 0), seats = refs => ref
 {
   PN = 1; const S = ['D302', 'D303', 'D202'];
   const extra = groups(S).map(([k, r]) => floorPage(k, r)).join('') + S.map(r => officePage(r, '', S)).join('');
-  pdf('app-pdf-single-d.html', 'pdf-selection.html', strip(S.map(r => [r]), 20), extra);
+  pdf('app-pdf-single-d.html', 'pdf-selection.html', '', extra);
 }
 {
   PN = 1; const O = [['D302', 'D303'], ['D305']];
   let extra = '';
   O.forEach((refs, i) => { groups(refs).forEach(([k, r]) => extra += floorPage(k, r, 'Option ' + (i + 1))); refs.forEach(r => extra += officePage(r, 'Option ' + (i + 1), refs)); });
-  pdf('app-pdf-options-d.html', 'pdf-options.html', strip(O.flatMap((rs, i) => rs.map(r => [r, 'Option ' + (i + 1)])), 62), extra);
+  pdf('app-pdf-options-d.html', 'pdf-options.html', '', extra);
 }
 
 /* ===================== MAIL ===================== */
@@ -123,7 +121,7 @@ const cap = t => `<div style="${F}font-size:8px;font-weight:700;letter-spacing:.
 function mailOffice(ref, W) {
   const o = D[ref], k = floorOf(ref), half = Math.floor((W - 8) / 2);
   return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px">`
-    + `<tr><td colspan="2" style="padding:0 0 10px"><table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td valign="bottom" style="${F}"><span style="display:inline-block;background:${SLATE};color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em;padding:4px 9px;vertical-align:middle">${ref}</span> <span style="${FS}font-style:italic;font-size:16px;color:${INK};vertical-align:middle;padding-left:6px">${BLD[k.slice(0, 3)][0]}, ${ETL(etN(k))}</span></td><td align="right" valign="bottom" style="${F}font-size:11px;color:#5a5248;white-space:nowrap">${num(o.surface)} m² · ${o.cap} postes · <b style="color:${SLATE}">${dispo(o)}</b></td></tr></table></td></tr>`
+    + `<tr><td colspan="2" style="padding:0 0 10px"><table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td valign="bottom" style="${F}"><span style="display:inline-block;background:${SLATE};color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em;padding:4px 9px;vertical-align:middle">${ref}</span> <span style="${F}font-size:16px;color:${INK};vertical-align:middle;padding-left:6px">${BLD[k.slice(0, 3)][0]}, ${ETL(etN(k))}</span></td><td align="right" valign="bottom" style="${F}font-size:11px;color:#5a5248;white-space:nowrap">${num(o.surface)} m² · ${o.cap} postes · <b style="color:${SLATE}">${dispo(o)}</b></td></tr></table></td></tr>`
     + `<tr><td colspan="2" style="padding:0;line-height:0"><img src="img/${ref}_a1.jpg" width="${W}" style="display:block;width:100%;max-width:${W}px;height:auto;border:0" alt="${ref}, vue depuis la porte"></td></tr>`
     + `<tr><td width="${half}" style="padding:8px 4px 0 0;line-height:0;vertical-align:top"><img src="img/${ref}_A2_s.jpg" width="${half}" style="display:block;width:100%;height:auto;border:0" alt="${ref}, contrechamp"></td><td width="${half}" style="padding:8px 0 0 4px;line-height:0;vertical-align:top"><img src="img/${ref}_A3_s.jpg" width="${half}" style="display:block;width:100%;height:auto;border:0" alt="${ref}, vue fenêtre"></td></tr>`
     + `<tr><td colspan="2" style="padding:10px 0 0;${F}font-size:12px;line-height:1.6;color:#3d3830;border-bottom:0.5px solid rgba(15,15,15,0.12);padding-bottom:14px">${why(ref, []).slice(0, 1)[0]}</td></tr></table>`;
@@ -138,7 +136,7 @@ function mailPlan(k, refs, W) {
 function hero(ref) {
   const k = floorOf(ref);
   return `<tr><td style="padding:0;line-height:0;background:#ffffff"><img src="img/${ref}_hero.jpg" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0" alt="${ref}"></td></tr>`
-    + `<tr><td class="ep" style="background:#ffffff;padding:8px 36px 0;${F}font-size:8.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#8a8275">${ref} · ${BLD[k.slice(0, 3)][0]} · ${ETL(etN(k))} · <span style="${FS}font-style:italic;text-transform:none;letter-spacing:0;font-size:11px;font-weight:400">${D[ref].adresse}</span></td></tr>`;
+    + `<tr><td class="ep" style="background:#ffffff;padding:8px 36px 0;${F}font-size:8.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#8a8275">${ref} · ${BLD[k.slice(0, 3)][0]} · ${ETL(etN(k))} · <span style="${F}text-transform:none;letter-spacing:0;font-size:11px;font-weight:400">${D[ref].adresse}</span></td></tr>`;
 }
 const NOTEM = `<p style="margin:0;font-size:9.5px;color:#8a8275;${F}">Plans indicatifs, non contractuels. Mobilier à titre d’illustration.</p>`;
 function insertHero(s, ref) { const i = s.indexOf('<tr><td class="ep" style="background:#ffffff;padding:24px 36px 6px">'); if (i < 0) throw 'intro'; return s.slice(0, i) + hero(ref) + s.slice(i); }
