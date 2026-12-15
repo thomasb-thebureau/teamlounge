@@ -126,6 +126,12 @@ function mailOffice(ref, W) {
     + `<tr><td width="${half}" style="padding:8px 4px 0 0;line-height:0;vertical-align:top"><img src="img/${ref}_A2_s.jpg" width="${half}" style="display:block;width:100%;height:auto;border:0" alt="${ref}, contrechamp"></td><td width="${half}" style="padding:8px 0 0 4px;line-height:0;vertical-align:top"><img src="img/${ref}_A3_s.jpg" width="${half}" style="display:block;width:100%;height:auto;border:0" alt="${ref}, vue fenêtre"></td></tr>`
     + `<tr><td colspan="2" style="padding:10px 0 0;${F}font-size:12px;line-height:1.6;color:#3d3830;border-bottom:0.5px solid rgba(15,15,15,0.12);padding-bottom:14px">${why(ref, []).slice(0, 1)[0]}</td></tr></table>`;
 }
+function mailPhotos(ref, W) {
+  const half = Math.floor((W - 8) / 2);
+  return `<table width="100%" cellpadding="0" cellspacing="0" border="0">`
+    + `<tr><td colspan="2" style="padding:0;line-height:0"><img src="img/${ref}_a1.jpg" width="${W}" style="display:block;width:100%;max-width:${W}px;height:auto;border:0" alt="${ref}, vue depuis la porte"></td></tr>`
+    + `<tr><td width="${half}" style="padding:8px 4px 0 0;line-height:0;vertical-align:top"><img src="img/${ref}_A2_s.jpg" width="${half}" style="display:block;width:100%;height:auto;border:0" alt="${ref}, contrechamp"></td><td width="${half}" style="padding:8px 0 0 4px;line-height:0;vertical-align:top"><img src="img/${ref}_A3_s.jpg" width="${half}" style="display:block;width:100%;height:auto;border:0" alt="${ref}, vue fenêtre"></td></tr></table>`;
+}
 function mailPlan(k, refs, W) {
   return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border:0.5px solid rgba(15,15,15,0.14);margin:0 0 14px;background:#fff">`
     + `<tr><td style="padding:10px 14px;border-bottom:0.5px solid rgba(15,15,15,0.10);${F}font-size:12px"><b>${BLD[k.slice(0, 3)][0]}</b> <span style="color:${GOLDAA}">· ${ETL(etN(k))} · zoom autour de ${refs.join(' et ')}</span></td></tr>`
@@ -158,8 +164,14 @@ function insertHero(s, ref) { const i = s.indexOf('<tr><td class="ep" style="bac
   if (st.length !== O.length) throw 'cards';
   const ends = st.map(a => { const t = /<(\/?)table\b/g; t.lastIndex = s.indexOf('<table', a); let d = 0, x; while ((x = t.exec(s))) { d += x[1] ? -1 : 1; if (!d) return x.index; } });
   for (let i = O.length - 1; i >= 0; i--) {
-    const add = `<tr><td style="padding:16px 16px 4px;background:#ffffff">${O[i].map(r => mailOffice(r, 494)).join('')}${groups(O[i]).map(([k, r]) => mailPlan(k, r, 494)).join('')}</td></tr>`;
-    s = s.slice(0, ends[i]) + add + s.slice(ends[i]);
+    // Plan de situation en bas de la carte
+    s = s.slice(0, ends[i]) + `<tr><td style="padding:6px 16px 4px;background:#ffffff">${groups(O[i]).map(([k, r]) => mailPlan(k, r, 494)).join('')}</td></tr>` + s.slice(ends[i]);
+    // Photos juste sous la ligne de chaque bureau (même tableau, pas de nouvel encadré)
+    for (const r of [...O[i]].reverse()) {
+      const a = s.indexOf(`>${r}</span></td>`, st[i]); if (a < 0 || a > ends[i]) throw 'row ' + r;
+      const e = s.indexOf('</tr>', a) + 5;
+      s = s.slice(0, e) + `<tr><td colspan="7" style="background:#ffffff;padding:0 10px 16px">${mailPhotos(r, 470)}</td></tr>` + s.slice(e);
+    }
   }
   s = s.replace(CTA, `<tr><td class="ep" style="background:#ffffff;padding:8px 36px 0">${NOTEM}</td></tr>` + CTA);
   fs.writeFileSync(path.join(OUT, 'mail-options.html'), s);
